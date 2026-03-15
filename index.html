@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>AI-VAOM · Voice Order Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo"><div class="logo-dot"></div>AI-VAOM</div>
+  <div class="nav-links">
+    <button class="nav-btn active" id="btn-home"   onclick="showPage('home')">🎙 Voice Order</button>
+    <button class="nav-btn"        id="btn-orders" onclick="showPage('orders')">📦 My Orders <span id="order-count"></span></button>
+    <button class="nav-btn"        id="btn-agent"    onclick="showPage('agent')">🤖 Agent Builder</button>
+    <button class="nav-btn"        id="btn-settings" onclick="showPage('settings')">⚙️ Settings</button>
+  </div>
+</nav>
+
+<!-- Processing overlay -->
+<div class="processing-overlay" id="processing-overlay">
+  <div class="processing-spinner"></div>
+  <div class="processing-steps">
+    <div class="p-step" id="step1"><div class="p-step-dot"></div>Finding item…</div>
+    <div class="p-step" id="step2"><div class="p-step-dot"></div>Connecting…</div>
+    <div class="p-step" id="step3"><div class="p-step-dot"></div>Verifying…</div>
+    <div class="p-step" id="step4"><div class="p-step-dot"></div>Placing order…</div>
+    <div class="p-step" id="step5"><div class="p-step-dot"></div>Generating slip…</div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ══ HOME PAGE ══ -->
+<div class="page active" id="page-home">
+  <div class="home-content">
+
+    <div class="hero-badge"><div class="blink"></div>Multi-Agent AI · Voice Activated</div>
+    <h1>Order anything with<br><span>your voice</span></h1>
+    <p class="hero-sub">Powered by AI Agents — Orchestrator, Order, Modify, Cancel &amp; Response agents working together.</p>
+
+    <!-- Agent pipeline indicator -->
+    <div class="agent-pipeline">
+      <div class="agent-node" id="ag-orchestrator">🧠 Orchestrator</div>
+      <div class="agent-arrow">→</div>
+      <div class="agent-node" id="ag-order">🛒 Order</div>
+      <div class="agent-arrow">→</div>
+      <div class="agent-node" id="ag-modify">✏️ Modify</div>
+      <div class="agent-arrow">→</div>
+      <div class="agent-node" id="ag-cancel">🗑️ Cancel</div>
+      <div class="agent-arrow">→</div>
+      <div class="agent-node" id="ag-response">🎙️ Response</div>
+    </div>
+
+    <!-- Agent status bar -->
+    <div class="agent-status" id="agent-status" style="display:none"></div>
+
+    <!-- Hands-Free toggle button -->
+    <div class="handsfree-row">
+      <button class="handsfree-btn" id="handsfree-btn" onclick="HandsFree.toggle()">🎙️ Enable Hands-Free</button>
+      <span class="handsfree-hint">Speak anytime — no tap needed</span>
+    </div>
+
+    <!-- Orb — tap to speak manually, or use hands-free above -->
+    <div class="orb-container" onclick="toggleListening()">
+      <div class="orb-ring"></div><div class="orb-ring"></div><div class="orb-ring"></div>
+      <div class="orb-core" id="orb-core"><span class="mic-icon" id="mic-icon">🎙️</span></div>
+    </div>
+    <div class="voice-waves" id="voice-waves">
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+    </div>
+    <p class="orb-status" id="orb-status">Tap to speak · or enable Hands-Free above</p>
+
+    <div class="transcript-box" id="transcript-box">Your spoken words will appear here…</div>
+
+    <div class="manual-input-row">
+      <input type="text" class="manual-input" id="manual-input"
+        placeholder='Try: "I want masala dosa" or "buy Nike shoes size 9 black"'/>
+      <button class="manual-submit" onclick="processManualInput()">Send ↗</button>
+    </div>
+
+    <div class="suggestions">
+      <div class="suggestion-chip" onclick="simulateOrder('I want to order food')">🍽️ Browse Food</div>
+      <div class="suggestion-chip" onclick="simulateOrder('I want to shop electronics')">📱 Browse Electronics</div>
+      <div class="suggestion-chip" onclick="simulateOrder('I want to shop fashion clothes')">👗 Browse Fashion</div>
+      <div class="suggestion-chip" onclick="simulateOrder('I want to buy grocery')">🛒 Browse Groceries</div>
+      <div class="suggestion-chip" onclick="simulateOrder('I want masala dosa from Swiggy')">🥞 Masala Dosa</div>
+      <div class="suggestion-chip" onclick="simulateOrder('Buy boAt earphones from Amazon')">🎧 boAt Earphones</div>
+      <div class="suggestion-chip" onclick="simulateOrder('Modify order of shoes')">✏️ Modify Order</div>
+      <div class="suggestion-chip" onclick="simulateOrder('Cancel my last order')">🗑️ Cancel Order</div>
+    </div>
+
+    <!-- MENU AREA — full category menu shown here -->
+    <div id="menu-area" style="width:100%;max-width:760px;display:none;margin-top:16px"></div>
+
+    <!-- TTS CONTROL BAR — pause/resume/stop speaking -->
+    <div class="tts-control-bar" id="tts-control-bar" style="display:none">
+      <span class="tts-label">🔊 Reading menu…</span>
+      <button id="tts-pause-btn"  class="tts-btn" onclick="pauseSpeaking()">⏸ Pause</button>
+      <button id="tts-resume-btn" class="tts-btn" onclick="resumeSpeaking()" style="display:none">▶ Resume</button>
+      <button class="tts-btn tts-stop" onclick="stopSpeaking()">⏹ Stop</button>
+    </div>
+
+    <!-- CART AREA — orders added here after confirmation -->
+    <div id="cart-area" style="width:100%;max-width:600px;display:none;margin-top:20px">
+      <div class="cart-header">
+        <div class="ai-label">🛒 Cart</div>
+        <div style="font-size:.75rem;color:var(--muted)">Say "cancel" within 30s to undo any order</div>
+      </div>
+    </div>
+
+    <div class="ai-response-area" id="ai-response-area">
+      <div class="ai-bubble">
+        <div class="ai-label">
+          AI Agent Response
+          <span class="speaking-badge" id="speaking-badge">
+            <span class="sb-dot"></span><span class="sb-dot"></span><span class="sb-dot"></span>
+            Speaking…
+          </span>
+        </div>
+        <div id="ai-response-text"></div>
+      </div>
+    </div>
+
+    <div id="draft-slip-area" style="width:100%;max-width:600px;display:none;margin-top:12px"></div>
+    <div class="order-slip" id="confirmed-slip" style="display:none;width:100%;max-width:600px;margin-top:12px"></div>
+
+    <div class="platform-badges" style="margin-top:20px">
+      <span class="platform-badge">🟠 Swiggy</span><span class="platform-badge">🔴 Zomato</span>
+      <span class="platform-badge">🔵 Dominos</span><span class="platform-badge">🟡 Amazon</span>
+      <span class="platform-badge">🔷 Flipkart</span><span class="platform-badge">🩷 Myntra</span>
+      <span class="platform-badge">🟡 Blinkit</span><span class="platform-badge">🟣 Zepto</span>
+      <span class="platform-badge">💊 1mg</span><span class="platform-badge">🌸 Nykaa</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ORDERS PAGE ══ -->
+<div class="page" id="page-orders">
+  <div class="orders-content">
+    <div class="page-header">
+      <h2>My Orders</h2>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="filterOrders('all',this)">All</button>
+        <button class="filter-tab" onclick="filterOrders('active',this)">Active</button>
+        <button class="filter-tab" onclick="filterOrders('delivered',this)">Delivered</button>
+      </div>
+    </div>
+    <div class="orders-list" id="orders-list"></div>
+    <div class="empty-state" id="empty-state" style="display:none">
+      <div class="empty-icon">📦</div>
+      <p>No orders yet.<br>Use the Voice Order tab to place your first order!</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══ AGENT BUILDER PAGE ══ -->
+<div class="page" id="page-agent">
+  <div id="agent-builder-page"></div>
+</div>
+
+<!-- ══ SETTINGS PAGE ══ -->
+<div class="page" id="page-settings">
+  <div class="orders-content">
+    <div class="page-header"><h2>⚙️ Settings</h2></div>
+
+    <div class="settings-card">
+      <div class="settings-section">
+        <div class="settings-label">🔑 Anthropic API Key</div>
+        <div class="settings-desc">Required for AI Agents (Orchestrator, Order, Modify, Cancel, Response). Get your key from <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent3)">console.anthropic.com</a></div>
+        <div class="api-key-row">
+          <input type="password" class="manual-input" id="api-key-input" placeholder="sk-ant-api03-..."
+            style="font-family:monospace;font-size:.82rem;" oninput="saveApiKey()"/>
+          <button class="manual-submit" onclick="toggleShowKey()" style="white-space:nowrap">👁 Show</button>
+        </div>
+        <div class="api-key-status" id="api-key-status"></div>
+      </div>
+
+      <div class="settings-section" style="margin-top:20px">
+        <div class="settings-label">🤖 Agent Architecture</div>
+        <div class="settings-desc">AI-VAOM uses 5 specialized Claude agents:</div>
+        <div class="agent-list">
+          <div class="agent-item"><span class="agent-badge">1</span><div><strong>Orchestrator Agent</strong> — Classifies intent (order / modify / cancel / track)</div></div>
+          <div class="agent-item"><span class="agent-badge">2</span><div><strong>Order Agent</strong> — Understands any item, finds best match in product catalog, extracts qty/size/color</div></div>
+          <div class="agent-item"><span class="agent-badge">3</span><div><strong>Modify Agent</strong> — Parses modification commands (change qty, size, color, notes)</div></div>
+          <div class="agent-item"><span class="agent-badge">4</span><div><strong>Cancel Agent</strong> — Identifies which specific order to cancel from natural language</div></div>
+          <div class="agent-item"><span class="agent-badge">5</span><div><strong>Response Agent</strong> — Generates natural spoken responses for any situation</div></div>
+        </div>
+      </div>
+
+      <div class="settings-section" style="margin-top:20px">
+        <div class="settings-label">🗑️ Clear All Orders</div>
+        <div class="settings-desc">Remove all order history from this device.</div>
+        <button class="slip-btn danger" style="margin-top:8px" onclick="clearAllOrders()">Clear All Orders</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts: metadata first, then agents, then app -->
+<!-- Scripts: metadata first, then agents, then vad, handsfree, app -->
+<script src="js/metadata.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/vad.js"></script>
+<script src="js/handsfree.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+// ── API Key management ──────────────────────────────────────────────────────
+(function initApiKey() {
+  const stored = localStorage.getItem('vaom_api_key') || '';
+  const input  = document.getElementById('api-key-input');
+  if (input && stored) { input.value = stored; updateApiKeyStatus(stored); }
+})();
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (val) {
+    localStorage.setItem('vaom_api_key', val);
+    // Inject into agent config
+    if (window.AGENT_CONFIG) AGENT_CONFIG.headers['x-api-key'] = val;
+    updateApiKeyStatus(val);
+  }
+}
+
+function updateApiKeyStatus(key) {
+  const el = document.getElementById('api-key-status');
+  if (!el) return;
+  if (key && key.startsWith('sk-ant')) {
+    el.innerHTML = '<span style="color:#34d399">✓ API key saved — AI Agents enabled</span>';
+  } else if (key) {
+    el.innerHTML = '<span style="color:#fbbf24">⚠ Key format looks wrong. Should start with sk-ant-api03-</span>';
+  } else {
+    el.innerHTML = '<span style="color:#f87171">✗ No API key — AI Agents will not work</span>';
+  }
+}
+
+function toggleShowKey() {
+  const input = document.getElementById('api-key-input');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function clearAllOrders() {
+  if (confirm('Clear all orders? This cannot be undone.')) {
+    localStorage.removeItem('vaom_orders');
+    orders = [];
+    updateOrderCount();
+    renderOrders();
+    showToast('All orders cleared');
+  }
+}
+
+// ── Inject saved API key into agent headers on load ──────────────────────────
+window.addEventListener('load', () => {
+  const key = localStorage.getItem('vaom_api_key');
+  if (key && window.AGENT_CONFIG) {
+    AGENT_CONFIG.headers['x-api-key'] = key;
+    console.log('[AI-VAOM] API key loaded, agents ready.');
+  } else {
+    console.warn('[AI-VAOM] No API key found. Go to Settings to add your Anthropic API key.');
+  }
+});
+</script>
+
+</body>
+</html>
